@@ -1,43 +1,56 @@
-name: 🚀 Deploy Laravel to cPanel
-
-on:
-  push:
-    branches:
-      - main
+on: push
+name: 🚀 Deploy website on push
 
 jobs:
-  deploy:
+  web-deploy:
+    name: 🎉 Deploy
     runs-on: ubuntu-latest
 
     steps:
-      - name: 📥 Checkout Code
-        uses: actions/checkout@v3
+    - name: 🚚 Get latest code
+      uses: actions/checkout@v2
 
-      - name: 🧱 Setup PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.1'
-          extensions: mbstring, bcmath, intl, pdo, curl
+    # Uncomment if using Composer (PHP dependencies)
+    - name: Install Dependencies
+      run: composer install -q --no-ansi --no-interaction --no-scripts --no-progress --prefer-dist
 
-      - name: 📦 Install Composer Dependencies
-        run: composer install --no-dev --optimize-autoloader
+    - name: Copy .env
+      run: php -r "file_exists('.env') || copy('.env.example', '.env');"
 
-      - name: ⚙️ Laravel Optimize Commands
-        run: |
-          php artisan config:cache
-          php artisan route:cache
-          php artisan view:cache
+    # Uncomment and configure PHP setup if needed
+    - name: Setup PHP
+      uses: shivammathur/setup-php@v2
+      with:
+        php-version: '8.1'
 
-      - name: 🚀 FTP Deploy to cPanel
-        uses: SamKirkland/FTP-Deploy-Action@4.3.4
-        with:
-          server: ${{ secrets.FTP_HOST }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          server-dir: ${{ secrets.FTP_PATH }}
-          exclude: |
-            .git*
-            node_modules/
-            tests/
-            storage/logs/
-            .env
+    # Uncomment if using Artisan commands
+    - name: Config Clearing
+      run: php artisan config:clear
+
+    - name: Cache Clearing
+      run: php artisan cache:clear
+
+    - name: Generate App Key
+      run: php artisan key:generate
+
+    - name: Install NPM
+      run: npm install
+
+    - name: Compile CSS and JS Assets
+      run: npm run build
+
+    - name: Create SQLite Database (if needed)
+      run: |
+        mkdir -p database
+        touch database/database.sqlite
+
+    - name: Run Migrations (if using MySQL or SQLite)
+      run: php artisan migrate --force
+
+    - name: 📂 Sync files via FTP
+      uses: SamKirkland/FTP-Deploy-Action@v4.3.3
+      with:
+        server: 160.153.173.183
+        username: test@tasktracker.pakcr.org
+        password: ${{ secrets.FTP_PASSWORD }}
+        server-dir: /public_html/laravel-demo/
